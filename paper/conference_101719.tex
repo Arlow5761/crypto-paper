@@ -43,10 +43,25 @@ component, formatting, style, styling, insert
 \section{Introduction}
 
 \subsection{Background}
+Many games release their content gradually over a period of time instead of all at once. Daily puzzle games give out one new puzzle each day, live service games unlock new events every week, and advent calendar style events such as Advent of Code \cite{advent_of_code} unlock one new piece of content every day for a set number of days. In most of these cases, the content for every release is already finished long before the first release goes out. The only reason it is not given to the player right away is that the developer wants the player to experience it one release at a time.
+
+There are two simple ways to deliver this kind of content. The first is to download each release from a server on the day it becomes available. This keeps future content hidden, but it puts the full size of every release on the server at the exact moment it is released, when every player is trying to download it at once. The second is to ship all of the content with the game from the start and only unlock it through the game's logic. This removes the download spike, but anything that is stored on the player's device can be read by the player, and future content will be leaked through data mining as was the case with Wordle \cite{wordle_make}.
+
+A middle ground between the two is to ship all of the content from the start in encrypted form and only release the decryption keys from a server when the content becomes available. This is the same approach used by Steam for preloading games before their release date \cite{steamdb}. The content can be downloaded at any time before its release, and the server only needs to send out a small key when the release comes, instead of the content itself.
 
 \subsection{Research Gap}
+Using encryption for a single preloaded release only requires a single key. Periodic releases on the other hand need a different key for every release, since sharing one key between all releases would unlock all of them at once. If each release is encrypted with an independently generated key, then the server has to store every key, and the player has to keep every key they have received in order to open older content again. A player that has been away for several days also has to request every key they have missed when they come back.
+
+Hash chains solve a similar problem in password authentication \cite{lamport_otp}, broadcast authentication \cite{perrig_tesla}, and key distribution for shared file systems \cite{plutus,key_regression}. By generating the chain from the last release and using it in reverse, the key of any release can be used to derive the key of every release before it, but not after it. As far as the author is aware, this construction has not been applied and measured in the context of periodically released game content, where the release schedule is fixed ahead of time and players may skip any number of releases before catching up. The construction also trades storage for computation, since keys that are no longer stored or sent have to be derived by hashing, and it is not immediately clear how much of each is actually saved or spent.
 
 \subsection{Aims and Objectives}
+This paper aims to design a system for distributing periodic game content that is encrypted with hash chained keys and to measure the costs and benefits of the construction compared to using independent keys. To keep the scope focused on key management, it is assumed that the encrypted content has already been distributed to the player and the only job of the server is to release the keys. The objectives of this paper are as follows:
+\begin{enumerate}
+\item Design a key schedule based on a reverse SHA-256 hash chain where the key of a release can be used to derive the keys of all previous releases.
+\item Implement the design as a key server written in Python with an SQLite database and a client written in the Godot game engine, along with a runnable demo of a game with periodic releases.
+\item Measure the storage saved by the hash chained keys compared to independent keys, both at rest on the server and the client and in transit between them.
+\item Measure the overhead of deriving keys through the hash chain when a client catches up on multiple releases at once.
+\end{enumerate}
 
 \section{Literature Review}
 
