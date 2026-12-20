@@ -355,7 +355,202 @@ Hash chains have also been used for managing encryption keys of stored data. The
 
 \subsection{Design}
 
+\subsubsection{System Overview}
+The system is made up of three parties: the developer, the key server, and the client. The developer prepares the content of every release ahead of time, encrypts each release with its own key, and packs all of the encrypted releases into a single bundle that is distributed to every player on day 0. The key server knows the release schedule and hands out keys once their release time has passed. The client is the game itself, which stores the bundle, asks the key server for new keys, and decrypts the releases that have been unlocked.
+
+As mentioned in the aims of this paper, it is assumed that the bundle has already been distributed to the client by some other means, such as being included in the game's installation or downloaded ahead of time like a Steam preload \cite{steamdb}. The job of the key server is only to release keys. The overall flow of the system is shown in fig~\ref{system_overview}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    >=Latex,
+    party/.style={draw, rectangle, rounded corners, minimum width=2.4cm, minimum height=1.0cm, align=center, font=\small},
+    lbl/.style={font=\footnotesize, align=center}
+]
+\node[party] (dev) at (0, 0) {Developer};
+\node[party] (srv) at (6, 0) {Key Server\\(Python, SQLite)};
+\node[party] (cli) at (3, -3) {Client\\(Godot)};
+
+\draw[->] (dev) -- node[lbl, above] {seed $K_N$ and schedule} (srv);
+\draw[->] (dev) -- node[lbl, left=4pt] {encrypted bundle\\(day 0)} (cli);
+\draw[->] ([xshift=-4pt]cli.north east) -- node[lbl, left=2pt, pos=0.6] {request\\$have = h$} ([xshift=-12pt]srv.south);
+\draw[->] ([xshift=6pt]srv.south) -- node[lbl, right=4pt, pos=0.4] {current day $d$\\and key(s)} ([xshift=10pt]cli.north east);
+\end{tikzpicture}%
+}
+\caption{Overview of the parties in the system and the data passed between them}
+\label{system_overview}
+\end{figure}
+
+\subsubsection{Release Schedule}
+A release calendar consists of $N$ releases numbered $1$ to $N$, a start time $t_0$ when the first release unlocks, and a period $P$ between releases, which is one day for an advent calendar. The number of releases that are out at time $t$ is given by
+\begin{equation}
+d(t) = \begin{cases}
+0 & t < t_0 \\
+\min\left(N, \left\lfloor \frac{t - t_0}{P} \right\rfloor + 1\right) & t \geq t_0
+\end{cases}\label{eq_current_release}
+\end{equation}
+which means that releases $1$ to $d(t)$ should be available to the player at time $t$ and releases $d(t)+1$ to $N$ should stay locked. Only the key server's clock is used to compute $d(t)$, so changing the clock on the client has no effect on what is unlocked.
+
+\subsubsection{Key Schedule}
+The keys of the releases are generated as a hash chain in the reverse direction of the release order. The developer first generates a random 256 bit seed which becomes the key of the last release, $K_N$. Every key before it is derived by hashing the key after it with SHA-256 as shown in \eqref{eq_key_schedule}.
+\begin{equation}
+K_N = \text{seed}, \quad K_{d-1} = \text{SHA-256}(K_d) = \text{SHA-256}^{N-d+1}(\text{seed})\label{eq_key_schedule}
+\end{equation}
+The chain is continued one step past the first release to produce $K_0 = \text{SHA-256}(K_1)$, which is not the key of any release. $K_0$ is called the anchor and it is shipped in the bundle in the clear so that the client can verify the keys it receives. The resulting chain is illustrated in fig~\ref{key_chain_diagram}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+    >=Latex,
+    key/.style={draw, rectangle, minimum width=1.1cm, minimum height=0.8cm, font=\small},
+    lbl/.style={font=\footnotesize}
+]
+\node[key] (kN) at (8.4, 0) {$K_N$};
+\node[font=\small] (dots) at (6.6, 0) {$\cdots$};
+\node[key] (k3) at (4.8, 0) {$K_3$};
+\node[key] (k2) at (3.2, 0) {$K_2$};
+\node[key] (k1) at (1.6, 0) {$K_1$};
+\node[key, dashed] (k0) at (0, 0) {$K_0$};
+
+\draw[->] (kN) -- node[lbl, above] {$H$} (dots);
+\draw[->] (dots) -- node[lbl, above] {$H$} (k3);
+\draw[->] (k3) -- node[lbl, above] {$H$} (k2);
+\draw[->] (k2) -- node[lbl, above] {$H$} (k1);
+\draw[->] (k1) -- node[lbl, above] {$H$} (k0);
+
+\node[lbl, above=0.45cm of kN] {seed};
+\node[lbl, below=0.25cm of k0, align=center] {anchor\\(public)};
+\node[lbl, below=0.25cm of k1, align=center] {release 1};
+\node[lbl, below=0.25cm of k2, align=center] {release 2};
+\node[lbl, below=0.25cm of k3, align=center] {release 3};
+\node[lbl, below=0.25cm of kN, align=center] {release $N$};
+
+\draw[->, dashed, gray] (0, -1.5) -- node[lbl, below, black] {order of release} (8.4, -1.5);
+\end{tikzpicture}%
+}
+\caption{Reverse hash chain key schedule, where $H$ is SHA-256}
+\label{key_chain_diagram}
+\end{figure}
+
+Because the keys are released in the opposite direction of how they are generated, a client that holds $K_d$ can compute $K_{d-1}, K_{d-2}, \dots, K_1$ by hashing $K_d$ repeatedly, which unlocks every release up to $d$. On the other hand, computing $K_{d+1}$ from $K_d$ would require finding a preimage of SHA-256, so a client cannot unlock releases that have not come out yet. Since the output of SHA-256 is exactly 256 bits, each $K_d$ is used directly as the AES-256 key of release $d$ without any further processing.
+
+\subsubsection{Content Encryption}
+Each release $d$ is serialized into a single block of bytes and encrypted with AES-256 in CBC mode using $K_d$ as the key and a freshly generated random IV. Since CBC only works on whole blocks, the plaintext is padded with PKCS\#7 padding to a multiple of 128 bits before encryption. All of the encrypted releases are then packed into one bundle file together with the verification data, using the layout shown in Table~\ref{bundle_layout}.
+
+\begin{table}[htbp]
+\caption{Layout of the Content Bundle}
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Field}&\textbf{Size} \\
+\hline
+Magic number&4 bytes \\
+\hline
+Key scheme&1 byte \\
+\hline
+Number of releases $N$&4 bytes \\
+\hline
+Verification data&32 (chain) or $32N$ bytes \\
+\hline
+\multicolumn{2}{|l|}{\textit{For each release $d = 1 \dots N$:}} \\
+\hline
+\quad Ciphertext length $L_d$&4 bytes \\
+\hline
+\quad IV&16 bytes \\
+\hline
+\quad Ciphertext&$L_d$ bytes \\
+\hline
+\end{tabular}
+\label{bundle_layout}
+\end{center}
+\end{table}
+
+\subsubsection{Key Server}
+The key server is written in Python and stores its data in an SQLite database. Each release calendar is stored as one row containing the number of releases $N$, the start time $t_0$, the period $P$, and the seed $K_N$. No other keys are stored, since any key can be recomputed from the seed.
+
+The client asks for keys by sending the number of releases $h$ that it already has the key for. The server computes $d = d(t)$ from its own clock using \eqref{eq_current_release} and responds with $d$ as a 4 byte integer. If $d > h$, the response is followed by $K_d$, which is computed by hashing the seed $N - d$ times. Since $d$ only changes once every period, the server caches the computed key so that the hashing only has to be done once per release instead of once per request. The response is the same size no matter how many releases the client has missed.
+
+\subsubsection{Client Catch-Up}
+The client only ever needs to store the number of the latest release it has unlocked, $h$, together with its key $K_h$. Before the first release, $h = 0$ and the stored key is the anchor $K_0$ taken from the bundle. When the client receives a new key $K_d$ from the server, it hashes $K_d$ down the chain $d - h$ times, keeping each intermediate key so that it can decrypt the releases $h+1$ to $d$. If the last hash equals the stored $K_h$, then $K_d$ is a genuine key from the chain and the client replaces its stored state with $d$ and $K_d$. The procedure is shown in fig~\ref{catchup_pseudocode}.
+
+\begin{figure}[htbp]
+\begin{algorithmic}[1]
+\REQUIRE $K_d$, $d$, $K_h$, $h$
+\STATE $k \leftarrow K_d$
+\FOR{$i = d$ \textbf{step} $-1$ \textbf{down to} $h + 1$}
+    \STATE $keys[i] \leftarrow k$
+    \STATE $k \leftarrow \text{SHA-256}(k)$
+\ENDFOR
+\IF{$k \neq K_h$}
+    \RETURN \textbf{reject}
+\ENDIF
+\STATE store $(d, K_d)$
+\RETURN $keys[h+1 \dots d]$
+\end{algorithmic}
+\caption{Pseudocode of the client catch-up procedure}
+\label{catchup_pseudocode}
+\end{figure}
+
+A client that catches up on a gap of $k = d - h$ releases always performs exactly $k$ SHA-256 computations, and this single loop both derives the missing keys and verifies the received key. The keys of older releases do not need to be stored either, since they can be derived from $K_h$ again whenever the player wants to revisit them.
+
+\subsubsection{Baseline}
+To measure the effect of the hash chain, the design is compared to a baseline that uses independent keys. In the baseline, the developer generates $N$ unrelated random 256 bit keys and the content is encrypted the same way. The key server stores all $N$ keys as rows in a separate table, and when the client sends $h$, the server responds with $d$ followed by every key from $K_{h+1}$ to $K_d$. The client has to store every key it receives, since there is no way to get an older key back from a newer one. For the baseline to have the same ability to verify keys as the hash chain, the bundle stores $\text{SHA-256}(K_d)$ for every release, which the client compares against each key it receives.
+
+\subsubsection{Implementation}
+The key server is implemented in Python using only its standard library, namely \texttt{sqlite3} for the database, \texttt{hashlib} for SHA-256, and \texttt{http.server} for the HTTP interface. Keys are requested through \texttt{GET /calendars/<name>/keys?have=<h>} and returned as raw bytes. The client is implemented in the Godot game engine version 4.8 using the built-in \texttt{HashingContext} class for SHA-256 and the \texttt{AESContext} class for AES-256-CBC. A build tool, also written for Godot, takes the release keys exported from the key server and produces the bundle. Both key schemes are implemented on the server and the client so that they can be compared with the same code paths.
+
 \subsection{Evaluation}
+
+\subsubsection{Demo}
+To show that the design works end to end, a small advent calendar style demo is built in Godot with $N = 4$ releases, where each release contains an image and a short text. The period is shortened to a few minutes so that every release can be observed unlocking in a single session. The demo is run through the following scenarios: checking in on every release, skipping one or more releases and catching up, restarting the game to check that unlocked releases can be opened again from the stored key alone, and sending a tampered key to check that it is rejected.
+
+\subsubsection{Analytical Model}
+Before measuring, the expected cost of each scheme can be written down from the design. Let $N$ be the number of releases, $d$ the current release, $h$ the latest release the client has, and $k = d - h$ the number of releases the client is catching up on. Table~\ref{analytical_model} lists the expected key material and hash computations of both schemes, ignoring the fixed size of the database rows, HTTP headers, and the 4 byte release number. The measurements in the following sections are used to confirm this model and to see how much the fixed overheads change the picture in practice.
+
+\begin{table}[htbp]
+\caption{Expected Cost of Each Key Scheme}
+\begin{center}
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Cost}&\textbf{Independent}&\textbf{Hash Chain} \\
+\hline
+Server storage&$32N$ B&$32$ B \\
+\hline
+Client key storage&$32d$ B&$32$ B \\
+\hline
+Bundle verification data&$32N$ B&$32$ B \\
+\hline
+Response size for gap $k$&$32k$ B&$32$ B \\
+\hline
+Client hashes for gap $k$&$k$&$k$ \\
+\hline
+Server hashes per release&$0$&$N - d$ \\
+\hline
+\end{tabular}
+\label{analytical_model}
+\end{center}
+\end{table}
+
+Note that the client hashes are the same for both schemes when the baseline verifies its keys. A baseline that skips verification would need no hashes at all, so the overhead of the hash chain is measured against both versions of the baseline.
+
+\subsubsection{Parameters}
+The measurements are done for $N \in \{4, 25, 100, 365, 1000\}$ to cover the demo, an advent calendar, roughly three months of releases, a year of daily releases, and a stress case. For the measurements that depend on the catch-up gap, every gap from $k = 1$ to $k = N$ is tested by fixing $h = 0$ and varying $d$, which covers every possible gap since the cost only depends on $k$ and not on $h$ or $d$ individually.
+
+\subsubsection{Storage at Rest}
+Storage at rest is measured on both the server and the client. On the server, a fresh SQLite database is created for each scheme and each $N$, and two values are recorded: the total size of the stored key material, which is the sum of the lengths of the key columns, and the size of the database file itself, which is computed from SQLite's page count and page size. The second value is included because SQLite allocates storage in whole pages, so small differences in key material might not show up in the actual file size. On the client, the size of the stored key state is recorded after catching up to every release $d$ from $1$ to $N$, as well as the size of the verification data in the bundle.
+
+\subsubsection{Storage in Transit}
+Storage in transit is measured by running the key server locally and having the Godot client request keys for every gap $k$ from $1$ to $N$. To simulate different dates without waiting, the server is started in a testing mode that accepts a simulated time as part of the request. For every request, both the size of the response body and the total size of the HTTP response including its headers are recorded.
+
+\subsubsection{Key Derivation Overhead}
+The overhead of key derivation is measured on the client by timing the catch-up procedure in fig~\ref{catchup_pseudocode} for every gap $k$ from $1$ to $N$ with $N = 1000$, using Godot's microsecond timer \texttt{Time.get\_ticks\_usec()}. Each gap is run 100 times after a set of warm-up runs and the median time is reported along with the 95th percentile. The same is done for the baseline both with and without key verification. On the server, the time to compute $K_d$ from the seed is measured for every $d$ from $1$ to $N$ without the cache, which is the worst case when a release is requested for the first time.
+
+To put the derivation time into perspective, the time to decrypt a single release with AES-256-CBC is also measured on the client for release sizes of 1 KiB, 64 KiB, 1 MiB, and 16 MiB. If deriving the keys for a gap takes much less time than decrypting the releases that the gap unlocks, then the overhead of the hash chain can be considered negligible.
+
+\subsubsection{Environment}
+All measurements are done on a single machine with an 11th Gen Intel Core i3-1125G4 processor running Linux, using Godot 4.8 for the client and Python 3.14 for the key server. The server and the client run on the same machine and communicate through the loopback interface, so network latency is not part of the measurements.
 
 \section{Results}
 This document is a model and instructions for \LaTeX.
