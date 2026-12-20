@@ -1,0 +1,5 @@
+godot 4.8-stable (official)
+Linux '2.18'
+11th Gen Intel(R) Core(TM) i3-1125G4 @ 2.00GHz
+cores 8
+reps 100 warmup 10

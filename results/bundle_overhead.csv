@@ -1,0 +1,11 @@
+n,scheme,check_bytes,empty_bundle_bytes
+4,chain,32,185
+4,independent,128,281
+25,chain,32,941
+25,independent,800,1709
+100,chain,32,3641
+100,independent,3200,6809
+365,chain,32,13181
+365,independent,11680,24829
+1000,chain,32,36041
+1000,independent,32000,68009

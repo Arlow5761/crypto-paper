@@ -1,0 +1,4 @@
+python 3.14.10
+sqlite 3.53.4
+Linux-6.18.54-gentoo-x86_64-11th_Gen_Intel-R-_Core-TM-_i3-1125G4_@_2.00GHz-with-glibc2.43
+11th Gen Intel(R) Core(TM) i3-1125G4 @ 2.00GHz
