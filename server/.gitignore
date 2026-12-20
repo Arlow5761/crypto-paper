@@ -1,0 +1,7 @@
+# Databases and exported keys contain secret key material
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.keys
+__pycache__/
