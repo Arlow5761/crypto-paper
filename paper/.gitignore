@@ -26,3 +26,6 @@ build/
 Thumbs.db
 *.swp
 *~
+
+# Author's signature
+signature.png

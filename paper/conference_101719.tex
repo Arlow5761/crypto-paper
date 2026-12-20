@@ -706,6 +706,9 @@ This paper designed and implemented a system for distributing periodically relea
 
 Compared to independent keys, the hash chain keeps the key storage on the server and the client, the verification data in the bundle, and the size of every key response constant at a single key, while independent keys grow linearly up to 32 KB for 1000 releases. The savings are small in absolute terms for a single player, but they add up for players that join late or skip releases, and they keep the system simple. The cost is about 1\,$\mu$s of hashing for every release caught up on, which is negligible compared to decrypting the content and is cheaper than verifying independent keys. Future work could look into authenticated encryption for the content, checkpointing for very long chains, and combining the key release with the gradual distribution of the content itself.
 
+\section*{Acknowledgment}
+The author would like to thank Sir Rinaldi Munir as the lecturer of IF4020 Cryptography for the materials and guidance given in class which led to the creation of this paper. The author would also like to thank their friends and family for their support in life which made it possible for the author to be in a position to write this paper.
+
 \section*{Appendix}
 The source code of the key server, the Godot client and demo, the benchmarks, and the raw measurement results used in this paper are available at \url{https://github.com/Arlow5761/crypto-paper}.
 
@@ -744,5 +747,19 @@ T. C. May, ``Timed-release crypto,'' unpublished manuscript, Feb. 1993.
 R. L. Rivest, A. Shamir, and D. A. Wagner, ``Time-lock puzzles and timed-release crypto,'' MIT Laboratory for Computer Science, Cambridge, MA, USA, Tech. Rep. MIT/LCS/TR-684, Mar. 1996. [Online]. Available: \url{https://dspace.mit.edu/handle/1721.1/149822}. [Accessed: Dec. 20, 2026].
 
 \end{thebibliography}
+
+\section*{Statement}
+I hereby proclaim that this paper that I have written and
+submitted is in fact my own writing, not an adaptation, not a
+translation, nor plagiarism.
+
+\begin{flushright}
+    Bandung, December 20th 2026 \\
+    \vspace{0.5cm}
+    \includegraphics[width=2cm]{signature.png} \\[-0.4cm]
+    \rule{3cm}{0.4pt} \\
+    Arlow Emmanuel Hergara \\
+    (133523161)
+\end{flushright}
 
 \end{document}
