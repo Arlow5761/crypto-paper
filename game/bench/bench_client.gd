@@ -221,7 +221,7 @@ func _bench_transit() -> void:
 	# after them has a huge delta that would trip HTTPRequest's timeout timer.
 	await process_frame
 	await process_frame
-	client._http.timeout = 0.0
+	client.timeout = 0.0
 	var rows := []
 	for n in NS:
 		for scheme in ["chain", "independent"]:

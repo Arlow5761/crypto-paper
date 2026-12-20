@@ -9,14 +9,24 @@ var calendar := ""
 ## Negative means "use the server's real clock".
 var simulated_time := -1.0
 
-var _http: HTTPRequest
+## Seconds before a request gives up; 0 disables the timeout.
+var timeout := 10.0
 
 
-func _ready() -> void:
-	_http = HTTPRequest.new()
-	_http.use_threads = false
-	_http.timeout = 10.0
-	add_child(_http)
+## Sends one GET request on its own HTTPRequest node, so overlapping calls
+## never collide. Returns [result, status, headers, body].
+func _send(url: String) -> Array:
+	var http := HTTPRequest.new()
+	http.use_threads = false
+	http.timeout = timeout
+	add_child(http)
+	var err := http.request(url)
+	if err != OK:
+		http.queue_free()
+		return [HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray()]
+	var res: Array = await http.request_completed
+	http.queue_free()
+	return res
 
 
 ## Returns {ok, body, body_bytes, http_bytes, status, error}.
@@ -25,10 +35,7 @@ func fetch(have: int) -> Dictionary:
 	var url := "%s/calendars/%s/keys?have=%d" % [base_url, calendar.uri_encode(), have]
 	if simulated_time >= 0.0:
 		url += "&at=%d" % int(simulated_time)
-	var err := _http.request(url)
-	if err != OK:
-		return {"ok": false, "error": "request failed (%s)" % error_string(err)}
-	var res: Array = await _http.request_completed
+	var res: Array = await _send(url)
 	var result: int = res[0]
 	var status: int = res[1]
 	var headers: PackedStringArray = res[2]
@@ -45,10 +52,7 @@ func fetch(have: int) -> Dictionary:
 
 ## Calendar metadata: {ok, scheme, releases, start_time, period, now, current}.
 func fetch_meta() -> Dictionary:
-	var err := _http.request("%s/calendars/%s" % [base_url, calendar.uri_encode()])
-	if err != OK:
-		return {"ok": false, "error": "request failed (%s)" % error_string(err)}
-	var res: Array = await _http.request_completed
+	var res: Array = await _send("%s/calendars/%s" % [base_url, calendar.uri_encode()])
 	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200:
 		return {"ok": false, "error": "cannot reach key server"}
 	var meta = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())

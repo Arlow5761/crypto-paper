@@ -46,6 +46,14 @@ func _save_path() -> String:
 
 
 func _load_scheme(s: String) -> void:
+	while _busy:
+		await get_tree().process_frame
+	_busy = true
+	await _do_load_scheme(s)
+	_busy = false
+
+
+func _do_load_scheme(s: String) -> void:
 	scheme = s
 	_textures.clear()
 	bundle = ReleaseBundle.load_file("res://content/demo_%s.hcb" % scheme)
