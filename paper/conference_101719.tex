@@ -395,7 +395,10 @@ which means that releases $1$ to $d(t)$ should be available to the player at tim
 \subsubsection{Key Schedule}
 The keys of the releases are generated as a hash chain in the reverse direction of the release order. The developer first generates a random 256 bit seed which becomes the key of the last release, $K_N$. Every key before it is derived by hashing the key after it with SHA-256 as shown in \eqref{eq_key_schedule}.
 \begin{equation}
-K_N = \text{seed}, \quad K_{d-1} = \text{SHA-256}(K_d) = \text{SHA-256}^{N-d+1}(\text{seed})\label{eq_key_schedule}
+\begin{aligned}
+K_N &= \text{seed} \\
+K_{d-1} &= \text{SHA-256}(K_d) = \text{SHA-256}^{N-d+1}(\text{seed})
+\end{aligned}\label{eq_key_schedule}
 \end{equation}
 The chain is continued one step past the first release to produce $K_0 = \text{SHA-256}(K_1)$, which is not the key of any release. $K_0$ is called the anchor and it is shipped in the bundle in the clear so that the client can verify the keys it receives. The resulting chain is illustrated in fig~\ref{key_chain_diagram}.
 
