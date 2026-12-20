@@ -699,10 +699,22 @@ This paper designed and implemented a system for distributing periodically relea
 Compared to independent keys, the hash chain keeps the key storage on the server and the client, the verification data in the bundle, and the size of every key response constant at a single key, while independent keys grow linearly up to 32 KB for 1000 releases. The savings are small in absolute terms for a single player, but they add up for players that join late or skip releases, and they keep the system simple. The cost is about 1\,$\mu$s of hashing for every release caught up on, which is negligible compared to decrypting the content and is cheaper than verifying independent keys. Future work could look into authenticated encryption for the content, checkpointing for very long chains, and combining the key release with the gradual distribution of the content itself.
 
 \begin{thebibliography}{00}
-\bibitem{nist_aes}
-National Institute of Standards and Technology, \textit{Advanced Encryption Standard (AES)}, Federal Information Processing Standards Publication (FIPS) 197, Nov. 26, 2001 (updated May 9, 2023), doi: 10.6028/NIST.FIPS.197-upd1.
+\bibitem{advent_of_code}
+E. Wastl, ``Advent of Code.'' [Online]. Available: \url{https://adventofcode.com/}. [Accessed: Dec. 20, 2026].
+\bibitem{wordle_make}
+``How every developer knew all the Wordle answers from day one,'' \textit{Make:}, Feb. 16, 2022. [Online]. Available: \url{https://makezine.com/article/maker-news/how-every-developer-knew-all-the-wordle-answers-from-day-one/}. [Accessed: Dec. 20, 2026].
 \bibitem{steamdb}
 SteamDB, ``Taking a look at Steam's download and preload system,'' \textit{SteamDB Blog}, 2020. [Online]. Available: \url{https://steamdb.info/blog/steam-download-system/}. [Accessed: Dec. 20, 2026].
+\bibitem{lamport_otp}
+L. Lamport, ``Password authentication with insecure communication,'' \textit{Communications of the ACM}, vol. 24, no. 11, pp. 770--772, Nov. 1981, doi: 10.1145/358790.358797.
+\bibitem{perrig_tesla}
+A. Perrig, R. Canetti, J. D. Tygar, and D. Song, ``Efficient authentication and signing of multicast streams over lossy channels,'' in \textit{Proc. IEEE Symposium on Security and Privacy}, Berkeley, CA, USA, May 2000.
+\bibitem{plutus}
+M. Kallahalla, E. Riedel, R. Swaminathan, Q. Wang, and K. Fu, ``Plutus: Scalable secure file sharing on untrusted storage,'' in \textit{Proc. 2nd USENIX Conference on File and Storage Technologies (FAST '03)}, San Francisco, CA, USA, 2003, pp. 29--42.
+\bibitem{key_regression}
+K. Fu, S. Kamara, and T. Kohno, ``Key regression: Enabling efficient key distribution for secure distributed storage,'' in \textit{Proc. 13th Network and Distributed System Security Symposium (NDSS '06)}, San Diego, CA, USA, 2006.
+\bibitem{nist_aes}
+National Institute of Standards and Technology, \textit{Advanced Encryption Standard (AES)}, Federal Information Processing Standards Publication (FIPS) 197, Nov. 26, 2001 (updated May 9, 2023), doi: 10.6028/NIST.FIPS.197-upd1.
 \bibitem{daemen_rijndael_aes}
 J. Daemen and V. Rijmen, \textit{The Design of Rijndael: AES - The Advanced Encryption Standard}. Berlin, Heidelberg, Germany: Springer, 2002, doi: 10.1007/978-3-662-04722-4.
 \bibitem{nist_modes}
@@ -719,18 +731,6 @@ National Institute of Standards and Technology, \textit{Secure Hash Standard (SH
 T. C. May, ``Timed-release crypto,'' unpublished manuscript, Feb. 1993.
 \bibitem{rsw_timelock}
 R. L. Rivest, A. Shamir, and D. A. Wagner, ``Time-lock puzzles and timed-release crypto,'' MIT Laboratory for Computer Science, Cambridge, MA, USA, Tech. Rep. MIT/LCS/TR-684, Mar. 1996.
-\bibitem{advent_of_code}
-E. Wastl, ``Advent of Code.'' [Online]. Available: \url{https://adventofcode.com/}. [Accessed: Dec. 20, 2026].
-\bibitem{wordle_make}
-``How every developer knew all the Wordle answers from day one,'' \textit{Make:}, Feb. 16, 2022. [Online]. Available: \url{https://makezine.com/article/maker-news/how-every-developer-knew-all-the-wordle-answers-from-day-one/}. [Accessed: Dec. 20, 2026].
-\bibitem{lamport_otp}
-L. Lamport, ``Password authentication with insecure communication,'' \textit{Communications of the ACM}, vol. 24, no. 11, pp. 770--772, Nov. 1981, doi: 10.1145/358790.358797.
-\bibitem{perrig_tesla}
-A. Perrig, R. Canetti, J. D. Tygar, and D. Song, ``Efficient authentication and signing of multicast streams over lossy channels,'' in \textit{Proc. IEEE Symposium on Security and Privacy}, Berkeley, CA, USA, May 2000.
-\bibitem{plutus}
-M. Kallahalla, E. Riedel, R. Swaminathan, Q. Wang, and K. Fu, ``Plutus: Scalable secure file sharing on untrusted storage,'' in \textit{Proc. 2nd USENIX Conference on File and Storage Technologies (FAST '03)}, San Francisco, CA, USA, 2003, pp. 29--42.
-\bibitem{key_regression}
-K. Fu, S. Kamara, and T. Kohno, ``Key regression: Enabling efficient key distribution for secure distributed storage,'' in \textit{Proc. 13th Network and Distributed System Security Symposium (NDSS '06)}, San Diego, CA, USA, 2006.
 
 \end{thebibliography}
 
