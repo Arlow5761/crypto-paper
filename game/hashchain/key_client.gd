@@ -43,6 +43,21 @@ func fetch(have: int) -> Dictionary:
 	}
 
 
+## Calendar metadata: {ok, scheme, releases, start_time, period, now, current}.
+func fetch_meta() -> Dictionary:
+	var err := _http.request("%s/calendars/%s" % [base_url, calendar.uri_encode()])
+	if err != OK:
+		return {"ok": false, "error": "request failed (%s)" % error_string(err)}
+	var res: Array = await _http.request_completed
+	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200:
+		return {"ok": false, "error": "cannot reach key server"}
+	var meta = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	if not (meta is Dictionary):
+		return {"ok": false, "error": "bad metadata"}
+	meta.ok = true
+	return meta
+
+
 ## Reconstructs the on-the-wire size of an HTTP/1.1 response.
 static func response_size(status: int, headers: PackedStringArray, body: PackedByteArray) -> int:
 	var size := ("HTTP/1.1 %d %s\r\n" % [status, "OK" if status == 200 else ""]).length()

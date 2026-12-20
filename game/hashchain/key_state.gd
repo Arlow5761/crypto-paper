@@ -32,6 +32,7 @@ func apply_response(body: PackedByteArray, verify := true) -> Dictionary:
 		return result
 	var day := (body[0] << 24) | (body[1] << 16) | (body[2] << 8) | body[3]
 	var payload := body.slice(4)
+	result.day = day
 	if day > _bundle.releases:
 		result.error = "server reported release %d of %d" % [day, _bundle.releases]
 		return result
