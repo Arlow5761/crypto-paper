@@ -1,0 +1,22 @@
+[
+  {
+    "grid": 3,
+    "image": "day_1.png",
+    "title": "Snowflake"
+  },
+  {
+    "grid": 3,
+    "image": "day_2.png",
+    "title": "Night Mountains"
+  },
+  {
+    "grid": 4,
+    "image": "day_3.png",
+    "title": "Pine Tree"
+  },
+  {
+    "grid": 4,
+    "image": "day_4.png",
+    "title": "Fireworks"
+  }
+]

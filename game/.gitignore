@@ -1,0 +1,25 @@
+# Godot 4 editor cache and imported assets (regenerated on open)
+.godot/
+
+# Godot-specific
+/android/
+*.translation
+export_credentials.cfg
+
+# Export output
+/build/
+/export/
+
+# Mono / C#
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Built content bundles (regenerate with tools/setup_demo.sh)
+content/
