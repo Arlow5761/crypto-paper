@@ -362,22 +362,20 @@ As mentioned in the aims of this paper, it is assumed that the bundle has alread
 
 \begin{figure}[htbp]
 \centering
-\resizebox{\columnwidth}{!}{%
 \begin{tikzpicture}[
     >=Latex,
-    party/.style={draw, rectangle, rounded corners, minimum width=2.4cm, minimum height=1.0cm, align=center, font=\small},
+    party/.style={draw, rectangle, rounded corners, minimum width=2.4cm, minimum height=1.1cm, align=center, font=\small},
     lbl/.style={font=\footnotesize, align=center}
 ]
 \node[party] (dev) at (0, 0) {Developer};
-\node[party] (srv) at (6, 0) {Key Server\\(Python, SQLite)};
-\node[party] (cli) at (3, -3) {Client\\(Godot)};
+\node[party] (srv) at (5.2, 0) {Key Server\\{\scriptsize Python, SQLite}};
+\node[party] (cli) at (5.2, -3) {Client\\{\scriptsize Godot}};
 
-\draw[->] (dev) -- node[lbl, above] {seed $K_N$ and schedule} (srv);
-\draw[->] (dev) -- node[lbl, left=4pt] {encrypted bundle\\(day 0)} (cli);
-\draw[->] ([xshift=-4pt]cli.north east) -- node[lbl, left=2pt, pos=0.6] {request\\$have = h$} ([xshift=-12pt]srv.south);
-\draw[->] ([xshift=6pt]srv.south) -- node[lbl, right=4pt, pos=0.4] {current day $d$\\and key(s)} ([xshift=10pt]cli.north east);
-\end{tikzpicture}%
-}
+\draw[->] (dev) -- node[lbl, above] {seed $K_N$} node[lbl, below] {release schedule} (srv);
+\draw[->] (dev) |- node[lbl, above, pos=0.75] {encrypted bundle (day 0)} (cli);
+\draw[->] ([xshift=-0.45cm]cli.north) -- node[lbl, left] {request\\$have = h$} ([xshift=-0.45cm]srv.south);
+\draw[->] ([xshift=0.45cm]srv.south) -- node[lbl, right] {release $d$\\and key(s)} ([xshift=0.45cm]cli.north);
+\end{tikzpicture}
 \caption{Overview of the parties in the system and the data passed between them}
 \label{system_overview}
 \end{figure}
