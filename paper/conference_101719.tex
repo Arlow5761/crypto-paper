@@ -10,6 +10,8 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{positioning, shapes.geometric, arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \hypersetup{
@@ -31,13 +33,11 @@
 \maketitle
 
 \begin{abstract}
-This document is a model and instructions for \LaTeX.
-This and the IEEEtran.cls file define the components of your paper [title, text, heads, etc.]. *CRITICAL: Do Not Use Symbols, Special Characters, Footnotes, 
-or Math in Paper Title or Abstract.
+Games that release content periodically, such as daily puzzles and advent calendar events, usually have all of their content finished before the first release, but have to keep it hidden from players until its release date. This paper designs a system where every release is shipped to the player from the start, encrypted with AES-256 in CBC mode, and a key server only hands out the keys once each release comes out. The keys are generated as a SHA-256 hash chain in the reverse direction of the release order, so the key of the newest release can be used to derive the keys of every earlier release but not of any later one. The system is implemented as a key server in Python with an SQLite database and a client in the Godot game engine, together with a sliding puzzle advent calendar demo. Compared to using an independent key for every release, the hash chain keeps the server's key storage, the client's key storage, and the size of every key response constant at a single 32 byte key, while the independent keys grow linearly up to 32 kilobytes for a thousand releases. The cost of this is about one microsecond of hashing for every release a client catches up on, which is less than the time it takes to decrypt a single kilobyte of content and is cheaper than verifying independent keys.
 \end{abstract}
 
 \begin{IEEEkeywords}
-component, formatting, style, styling, insert
+hash chain, timed-release encryption, key distribution, AES, SHA-256, video games
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -557,9 +557,146 @@ All measurements are done on a single machine with an 11th Gen Intel Core i3-112
 
 \section{Results}
 
+\subsection{Demo}
+The demo was run through every scenario described in the evaluation and behaved as expected in all of them. Fig~\ref{demo_screenshot} shows the state of the demo after the player checked in on the first release, skipped the second, and synced again on the third. The client sent $h = 1$ and received a 36 byte response containing only $K_3$, from which it derived $K_2$ and verified the chain back to $K_1$ with 2 hashes in 24\,$\mu$s. The stored key state stayed at 36 bytes, which is the 4 byte release number and one key. After restarting the game, all unlocked releases were opened again using only the stored key. When one bit of a received key was flipped, the hash chain did not reach the stored key and the key was rejected without changing the stored state. In the independent mode, catching up from release 1 to release 4 resulted in a 100 byte response holding 3 keys, and the stored state grew to 132 bytes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_demo.png}
+\caption{The demo after catching up from release 1 to release 3 with a single key}
+\label{demo_screenshot}
+\end{figure}
+
+The encrypted releases of the demo are between 37 and 122 KiB in size. Decrypting a release took between 71 and 277\,$\mu$s, while deriving its key from the stored key took at most 4\,$\mu$s.
+
+\subsection{Storage at Rest}
+Table~\ref{storage_at_rest} shows the storage at rest for both schemes. The hash chain stores exactly one 32 byte key on the server, one 32 byte key plus the release number on the client, and one 32 byte anchor in the bundle, no matter how many releases there are. The independent keys grow linearly with $N$ in all three places, reaching 32,000 bytes of key material on the server and 32,004 bytes on the client for $N = 1000$.
+
+\begin{table}[htbp]
+\caption{Storage at Rest in Bytes}
+\begin{center}
+\begin{tabular}{|c|r|r|r|r|}
+\hline
+\textbf{$N$}&\textbf{Server Keys}&\textbf{SQLite File}&\textbf{Client}&\textbf{Bundle} \\
+\hline
+\multicolumn{5}{|l|}{\textit{Independent keys}} \\
+\hline
+4&128&16,384&132&128 \\
+25&800&16,384&804&800 \\
+100&3,200&16,384&3,204&3,200 \\
+365&11,680&32,768&11,684&11,680 \\
+1000&32,000&57,344&32,004&32,000 \\
+\hline
+\multicolumn{5}{|l|}{\textit{Hash chain}} \\
+\hline
+any&32&16,384&36&32 \\
+\hline
+\end{tabular}
+\label{storage_at_rest}
+\end{center}
+\end{table}
+
+The size of the SQLite file tells a slightly different story. Because SQLite stores data in 4,096 byte pages and an empty database already takes 4 pages, both schemes produce a 16 KiB database file for up to 100 releases. The difference only shows up in the file at $N = 365$, where the independent keys need 32 KiB, and at $N = 1000$, where they need 56 KiB compared to the 16 KiB of the hash chain.
+
+\subsection{Storage in Transit}
+Fig~\ref{transit_plot} shows the size of a key response for every catch-up gap $k$ with $N = 1000$, with both axes on a logarithmic scale. The response size only depends on $k$, so the results for the other values of $N$ are identical up to their own $k = N$. The hash chain response is always 36 bytes, or 184 bytes including the HTTP status line and headers. The independent response is $4 + 32k$ bytes, which grows to 32,004 bytes for $k = 1000$, or 32,155 bytes over HTTP. Both schemes send the exact same amount of data when $k = 1$, which is the case of a player that checks in on every release.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.96\columnwidth, height=5.2cm,
+    xlabel={Catch-up gap $k$ (releases)}, ylabel={Response size (bytes)},
+    xmode=log, xmin=1, xmax=1000, ymode=log, ymin=20, ymax=1000000,
+    grid=major, legend pos=north west,
+    legend style={font=\scriptsize, cells={anchor=west}},
+    tick label style={font=\scriptsize}, label style={font=\footnotesize}
+]
+\addplot[blue, thick] table[x=k, y=indep_http] {data/transit.csv};
+\addlegendentry{Independent, HTTP total}
+\addplot[blue, dashed, thick] table[x=k, y=indep_body] {data/transit.csv};
+\addlegendentry{Independent, body}
+\addplot[red, thick] table[x=k, y=chain_http] {data/transit.csv};
+\addlegendentry{Hash chain, HTTP total}
+\addplot[red, dashed, thick] table[x=k, y=chain_body] {data/transit.csv};
+\addlegendentry{Hash chain, body}
+\end{axis}
+\end{tikzpicture}
+\caption{Size of a key response for every catch-up gap with $N = 1000$}
+\label{transit_plot}
+\end{figure}
+
+\subsection{Key Derivation Overhead}
+A single SHA-256 computation of a 32 byte key took a median of 0.83\,$\mu$s on the client. Fig~\ref{derivation_plot} shows the median time for the client to catch up on a gap of $k$ releases with $N = 1000$. All three methods grow linearly with $k$. A least squares fit gives a slope of 1.00\,$\mu$s per release for the hash chain, 1.39\,$\mu$s per release for independent keys with verification, and 0.28\,$\mu$s per release for independent keys without verification. For $k = 1000$, the medians are 963\,$\mu$s, 1,369\,$\mu$s, and 269\,$\mu$s respectively, and the 95th percentile of the hash chain is 1,016\,$\mu$s.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.96\columnwidth, height=5.2cm,
+    xlabel={Catch-up gap $k$ (releases)}, ylabel={Median time ($\mu$s)},
+    xmin=0, xmax=1000, ymin=0,
+    grid=major, legend pos=north west,
+    legend style={font=\scriptsize, cells={anchor=west}},
+    tick label style={font=\scriptsize}, label style={font=\footnotesize},
+    scaled y ticks=false
+]
+\addplot[blue, thick] table[x=k, y=verify] {data/derivation.csv};
+\addlegendentry{Independent, verified}
+\addplot[red, thick] table[x=k, y=chain] {data/derivation.csv};
+\addlegendentry{Hash chain}
+\addplot[blue, dashed, thick] table[x=k, y=noverify] {data/derivation.csv};
+\addlegendentry{Independent, not verified}
+\end{axis}
+\end{tikzpicture}
+\caption{Client catch-up time for every gap with $N = 1000$}
+\label{derivation_plot}
+\end{figure}
+
+On the server, computing $K_d$ from the seed without the cache took 0.53\,$\mu$s per hash, with a worst case of 546\,$\mu$s for $d = 1$ where 999 hashes are needed. With the cache, every request after the first one of a release took 0.26\,$\mu$s to look up the key.
+
+To compare these numbers to the rest of the work a client does, Table~\ref{aes_timing} shows the time to decrypt a single release of different sizes with AES-256-CBC. Decryption runs at roughly 0.72\,$\mu$s per KiB, which means that the time it takes to derive one key in the hash chain is about the time it takes to decrypt 1.4 KiB of content, and catching up on all 1000 releases takes about as long as decrypting 1.3 MiB.
+
+\begin{table}[htbp]
+\caption{AES-256-CBC Decryption Time of a Release}
+\begin{center}
+\begin{tabular}{|r|r|r|}
+\hline
+\textbf{Release Size}&\textbf{Median ($\mu$s)}&\textbf{95th Percentile ($\mu$s)} \\
+\hline
+1 KiB&2&2 \\
+64 KiB&41&47 \\
+1 MiB&758&815 \\
+16 MiB&22,475&29,387 \\
+\hline
+\end{tabular}
+\label{aes_timing}
+\end{center}
+\end{table}
+
 \section{Discussion}
 
+\subsection{Storage}
+The results confirm the analytical model in Table~\ref{analytical_model}. The hash chain reduces every kind of key storage from growing linearly with the number of releases to a constant, and the reduction is large in relative terms, up to a factor of 1000 in key material and 175 in HTTP response size for $N = 1000$. In absolute terms however, the savings are small. The most key material that the independent keys ever need is 32 KB in any one place, which is less than the smallest release of the demo, and the server's database file is the same size for both schemes up to 100 releases because of SQLite's page size. For a single player or a small game, storage is not a strong reason to use the hash chain.
+
+The savings become more meaningful at scale and for players that fall behind. Every player that joins late or comes back after missing releases needs a response that grows with the number of missed releases when using independent keys. For example, a player that joins a 25 day advent calendar on its last day receives 953 bytes instead of 184, a difference of 769 bytes. For a game with a million players joining that late, this adds up to roughly 770 MB of extra traffic for the key server, while a player that checks in every day sees no difference at all.
+
+The bigger benefit of the hash chain is arguably not the number of bytes saved, but the fact that everything stays constant. The server only needs one row per calendar instead of one row per release, the client always stores a single key no matter how long the event runs, and every response has the same size. The hash chain also gives verification of received keys for free through the anchor $K_0$, while independent keys need a separate check value for every release to do the same.
+
+\subsection{Key Derivation Overhead}
+The overhead of the hash chain on the client is about 1\,$\mu$s for every release that is caught up on. Even the worst case of catching up on 1000 releases at once takes less than a millisecond, which is well below what a player would notice and less than the time to decrypt a single release of the demo. Since each derived key unlocks a release that will be decrypted anyway, and decrypting even 1.4 KiB of content takes as long as deriving its key, the overhead of the hash chain can be considered negligible for any realistic release size.
+
+It is worth noting that the hash chain is faster than independent keys when the latter are verified. Both methods compute one SHA-256 per release, but the baseline also has to slice each key out of the response and compare it with its check value, which costs more in GDScript than the single comparison at the end of the hash chain. Only the baseline without verification is faster, by about 0.7\,$\mu$s per release, but it has to trust that every key it receives is correct.
+
+On the server, the cost of computing a key from the seed grows with the number of releases left in the chain and reaches about half a millisecond for $N = 1000$. Since the released key only changes once per period, caching it reduces the cost to a lookup for every request after the first. For much longer chains, the server could also store a few intermediate keys as checkpoints to trade a small amount of storage for less hashing.
+
+\subsection{Limitations}
+There are several limitations to the design and the evaluation. First, like any system that releases keys, nothing stops a player from sharing a received key with others, and once a key is released it cannot be taken back. Second, the whole chain depends on the seed, so if the seed leaks then every release can be decrypted at once, while a leaked independent key only exposes a single release. Third, the hash chain forces releases to be unlocked strictly in order and for every player at the same time, so it cannot express schedules where releases are unlocked out of order or per player. Fourth, CBC mode only provides confidentiality, so while the received keys are verified, the content in the bundle is not, and a tampered bundle would only be noticed when decryption produces invalid data. An authenticated mode such as GCM would fix this. Finally, all measurements were done on a single machine over the loopback interface, and the hashing was done in GDScript, so a native implementation would likely be faster and a real network would add latency that dwarfs every timing measured here.
+
 \section{Conclusion}
+This paper designed and implemented a system for distributing periodically released game content where every release is shipped encrypted from the start and a key server only releases the keys. The keys are generated as a reverse SHA-256 hash chain, so the newest key is enough to open every earlier release while later releases stay locked. The system was implemented with a Python and SQLite key server and a Godot client, and was shown to work end to end in a sliding puzzle advent calendar demo.
+
+Compared to independent keys, the hash chain keeps the key storage on the server and the client, the verification data in the bundle, and the size of every key response constant at a single key, while independent keys grow linearly up to 32 KB for 1000 releases. The savings are small in absolute terms for a single player, but they add up for players that join late or skip releases, and they keep the system simple. The cost is about 1\,$\mu$s of hashing for every release caught up on, which is negligible compared to decrypting the content and is cheaper than verifying independent keys. Future work could look into authenticated encryption for the content, checkpointing for very long chains, and combining the key release with the gradual distribution of the content itself.
 
 \begin{thebibliography}{00}
 \bibitem{nist_aes}
